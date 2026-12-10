@@ -27,7 +27,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Gluetun Monitor buttons from a config entry."""
-    coordinator = entry.runtime_data
+    coordinator = entry.runtime_data.status_coordinator
     async_add_entities(
         GluetunMonitorButton(coordinator, entry, description)
         for description in BUTTON_DESCRIPTIONS
@@ -58,5 +58,6 @@ class GluetunMonitorButton(
 
     async def async_press(self) -> None:
         """Handle the button press."""
-        await self.coordinator.client.async_trigger_action()
+        current_status = (self.coordinator.data or {}).get("status", "")
+        await self.coordinator.client.async_trigger_action(current_status)
         await self.coordinator.async_request_refresh()

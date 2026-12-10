@@ -25,8 +25,15 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GluetunConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Set up Gluetun Monitor sensors from a config entry."""
-    coordinator = entry.runtime_data
-    async_add_entities(GluetunMonitorSensor(coordinator, entry, description) for description in SENSOR_DESCRIPTIONS)
+    runtime_data = entry.runtime_data
+    async_add_entities(
+        GluetunMonitorSensor(
+            runtime_data.status_coordinator if description.key == "status" else runtime_data.details_coordinator,
+            entry,
+            description,
+        )
+        for description in SENSOR_DESCRIPTIONS
+    )
 
 
 class GluetunMonitorSensor(CoordinatorEntity[GluetunDataUpdateCoordinator], SensorEntity):

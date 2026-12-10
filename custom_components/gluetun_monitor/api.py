@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import Any
 
 import aiohttp
-import json
 
 from .const import API_TIMEOUT
 
@@ -42,9 +42,15 @@ class GluetunApiClient:
     async def _request(self, method: str, endpoint: str, json_data: dict[str, Any] | None = None) -> Any:
         """Make an HTTP request to the REST API."""
         url = f"{self._host}{endpoint}"
+
+        headers = self._headers()
+
+        if json_data is not None:
+            headers["Content-Type"] = "application/json"
+        
         try:
             async with asyncio.timeout(API_TIMEOUT):
-                response = await self._session.request(method, url, headers=self._headers(), json=json_data)
+                response = await self._session.request(method, url, headers=headers, json=json_data)
         except (TimeoutError, aiohttp.ClientError) as err:
             raise GluetunConnectionError(f"Error communicating with API at {url}: {err}") from err
 
@@ -72,20 +78,28 @@ class GluetunApiClient:
         if not isinstance(status, dict) or "status" not in status:
             raise GluetunApiError("Invalid response from API during validation")
 
-    async def async_get_data(self) -> dict[str, Any]:
-        """Fetch current data from the REST API for sensors."""
-        # Replace/combine endpoints as needed for your sensors
+    async def async_get_status(self) -> dict[str, Any]:
+        """Fetch VPN status from the REST API."""
         vpn_status = await self._request("GET", "/v1/vpn/status")
-        public_ip = await self._request("GET", "/v1/publicip/ip")
         return {
             "status": vpn_status.get("status") if isinstance(vpn_status, dict) else vpn_status,
-            "public_ip": public_ip.get("public_ip") if isinstance(public_ip, dict) else public_ip,
-            "region": public_ip.get("region") if isinstance(public_ip, dict) else None,
-            "country": public_ip.get("country") if isinstance(public_ip, dict) else None,
-            "city": public_ip.get("city") if isinstance(public_ip, dict) else None,
         }
 
-    async def async_trigger_action(self) -> None:
+    async def async_get_details(self) -> dict[str, Any]:
+        """Fetch public IP and location details from the REST API."""
+        public_ip = await self._request("GET", "/v1/publicip/ip")
+        is_dict = isinstance(public_ip, dict)
+        return {
+            "public_ip": public_ip.get("public_ip") if is_dict else public_ip,
+            "region": public_ip.get("region") if is_dict else None,
+            "country": public_ip.get("country") if is_dict else None,
+            "city": public_ip.get("city") if is_dict else None,
+        }
+
+    async def async_trigger_action(self, current_status: str = "") -> None:
         """Trigger a REST API action (used by the button entity)."""
-        # Replace with the desired POST/PUT endpoint on your REST API
-        await self._request("PUT", "/v1/vpn/status", json_data={"status": "restarted"})
+
+        if current_status.lower() == "running":
+            await self._request("PUT", "/v1/vpn/status", json_data={"status": "stopped"})
+        else:
+            await self._request("PUT", "/v1/vpn/status", json_data={"status": "running"})

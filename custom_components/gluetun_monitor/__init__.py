@@ -2,18 +2,29 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import GluetunApiClient
-from .const import CONF_API_KEY, CONF_HOST
+from .const import CONF_API_KEY, CONF_HOST, DETAILS_SCAN_INTERVAL, STATUS_SCAN_INTERVAL
 from .coordinator import GluetunDataUpdateCoordinator
 
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BUTTON]
 
-type GluetunConfigEntry = ConfigEntry[GluetunDataUpdateCoordinator]
+
+@dataclass
+class GluetunRuntimeData:
+    """Runtime data for Gluetun Monitor."""
+
+    status_coordinator: GluetunDataUpdateCoordinator
+    details_coordinator: GluetunDataUpdateCoordinator
+
+
+type GluetunConfigEntry = ConfigEntry[GluetunRuntimeData]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: GluetunConfigEntry) -> bool:
@@ -25,10 +36,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: GluetunConfigEntry) -> b
         session=session,
     )
 
-    coordinator = GluetunDataUpdateCoordinator(hass, entry, client)
-    await coordinator.async_config_entry_first_refresh()
+    status_coordinator = GluetunDataUpdateCoordinator(
+        hass,
+        entry,
+        client,
+        name_suffix="status",
+        update_interval=STATUS_SCAN_INTERVAL,
+        fetch_method=client.async_get_status,
+    )
+    details_coordinator = GluetunDataUpdateCoordinator(
+        hass,
+        entry,
+        client,
+        name_suffix="details",
+        update_interval=DETAILS_SCAN_INTERVAL,
+        fetch_method=client.async_get_details,
+    )
 
-    entry.runtime_data = coordinator
+    await status_coordinator.async_config_entry_first_refresh()
+    await details_coordinator.async_config_entry_first_refresh()
+
+    entry.runtime_data = GluetunRuntimeData(
+        status_coordinator=status_coordinator,
+        details_coordinator=details_coordinator,
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
