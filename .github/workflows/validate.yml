@@ -57,7 +57,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(python3 -c 'import json; print(json.load(open("custom_components/slskd/manifest.json"))["version"])')
+          VERSION=$(python3 -c 'import json; print(json.load(open("custom_components/gluetun_monitor/manifest.json"))["version"])')
           TAG="v${VERSION}"
 
           if git rev-parse "$TAG" >/dev/null 2>&1; then
