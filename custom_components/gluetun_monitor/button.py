@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -12,11 +15,32 @@ from . import GluetunConfigEntry
 from .const import DOMAIN
 from .coordinator import GluetunDataUpdateCoordinator
 
-BUTTON_DESCRIPTIONS: tuple[ButtonEntityDescription, ...] = (
-    ButtonEntityDescription(
-        key="restart",
-        translation_key="restart",
-        icon="mdi:restart",
+
+@dataclass(frozen=True, kw_only=True)
+class GluetunMonitorButtonEntityDescription(ButtonEntityDescription):
+    """Describes a Gluetun Monitor button entity."""
+
+    press_fn: Callable[[GluetunDataUpdateCoordinator], Awaitable[None]]
+
+
+async def _async_stop_server(coordinator: GluetunDataUpdateCoordinator) -> None:
+    """Stop the Gluetun server."""
+    current_status = (coordinator.data or {}).get("status", "")
+    await coordinator.client.async_stop_server(current_status)
+
+
+async def _async_start_server(coordinator: GluetunDataUpdateCoordinator) -> None:
+    """Start the Gluetun server."""
+    current_status = (coordinator.data or {}).get("status", "")
+    await coordinator.client.async_start_server(current_status)
+
+
+BUTTON_DESCRIPTIONS: tuple[GluetunMonitorButtonEntityDescription, ...] = (
+    GluetunMonitorButtonEntityDescription(
+        key="stop_server", translation_key="stop_server", icon="mdi:stop", press_fn=_async_stop_server
+    ),
+    GluetunMonitorButtonEntityDescription(
+        key="start_server", translation_key="start_server", icon="mdi:play", press_fn=_async_start_server
     ),
 )
 
@@ -28,36 +52,28 @@ async def async_setup_entry(
 ) -> None:
     """Set up Gluetun Monitor buttons from a config entry."""
     coordinator = entry.runtime_data.status_coordinator
-    async_add_entities(
-        GluetunMonitorButton(coordinator, entry, description)
-        for description in BUTTON_DESCRIPTIONS
-    )
+    async_add_entities(GluetunMonitorButton(coordinator, entry, description) for description in BUTTON_DESCRIPTIONS)
 
 
-class GluetunMonitorButton(
-    CoordinatorEntity[GluetunDataUpdateCoordinator], ButtonEntity
-):
+class GluetunMonitorButton(CoordinatorEntity[GluetunDataUpdateCoordinator], ButtonEntity):
     """Representation of a Gluetun Monitor button."""
 
     _attr_has_entity_name = True
+    entity_description: GluetunMonitorButtonEntityDescription
 
     def __init__(
         self,
         coordinator: GluetunDataUpdateCoordinator,
         entry: GluetunConfigEntry,
-        description: ButtonEntityDescription,
+        description: GluetunMonitorButtonEntityDescription,
     ) -> None:
         """Initialize the button."""
         super().__init__(coordinator)
         self.entity_description = description
         self._attr_unique_id = f"{entry.entry_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-        )
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name=entry.title)
 
     async def async_press(self) -> None:
         """Handle the button press."""
-        current_status = (self.coordinator.data or {}).get("status", "")
-        await self.coordinator.client.async_trigger_action(current_status)
+        await self.entity_description.press_fn(self.coordinator)
         await self.coordinator.async_request_refresh()

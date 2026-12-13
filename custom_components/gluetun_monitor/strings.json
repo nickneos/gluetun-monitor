@@ -38,8 +38,11 @@
       }
     },
     "button": {
-      "restart": {
-        "name": "Restart VPN"
+      "stop_server": {
+        "name": "Stop Server"
+      },
+      "start_server": {
+        "name": "Start Server"
       }
     }
   }

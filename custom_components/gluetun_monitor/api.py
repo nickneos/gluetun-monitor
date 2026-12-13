@@ -96,10 +96,15 @@ class GluetunApiClient:
             "city": public_ip.get("city") if is_dict else None,
         }
 
-    async def async_trigger_action(self, current_status: str = "") -> None:
-        """Trigger a REST API action (used by the button entity)."""
+    async def async_stop_server(self, current_status: str = "") -> None:
+        """Stop the VPN server."""
 
-        if current_status.lower() == "running":
+        if current_status.lower() != "stopped":
             await self._request("PUT", "/v1/vpn/status", json_data={"status": "stopped"})
-        else:
+            
+    async def async_start_server(self, current_status: str = "") -> None:
+        """Start the VPN server."""
+
+        if current_status.lower() != "running":
             await self._request("PUT", "/v1/vpn/status", json_data={"status": "running"})
+
