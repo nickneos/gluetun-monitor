@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -46,9 +47,7 @@ BUTTON_DESCRIPTIONS: tuple[GluetunMonitorButtonEntityDescription, ...] = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,
-    entry: GluetunConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    hass: HomeAssistant, entry: GluetunConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Set up Gluetun Monitor buttons from a config entry."""
     coordinator = entry.runtime_data.status_coordinator
@@ -70,10 +69,14 @@ class GluetunMonitorButton(CoordinatorEntity[GluetunDataUpdateCoordinator], Butt
         """Initialize the button."""
         super().__init__(coordinator)
         self.entity_description = description
+        self._details_coordinator = entry.runtime_data.details_coordinator
         self._attr_unique_id = f"{entry.entry_id}_{description.key}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name=entry.title)
 
     async def async_press(self) -> None:
         """Handle the button press."""
         await self.entity_description.press_fn(self.coordinator)
-        await self.coordinator.async_request_refresh()
+        await asyncio.gather(
+            self.coordinator.async_request_refresh(),
+            self._details_coordinator.async_request_refresh(),
+        )
