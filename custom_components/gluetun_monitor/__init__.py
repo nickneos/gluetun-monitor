@@ -57,8 +57,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GluetunConfigEntry) -> b
     await details_coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = GluetunRuntimeData(
-        status_coordinator=status_coordinator,
-        details_coordinator=details_coordinator,
+        status_coordinator=status_coordinator, details_coordinator=details_coordinator
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

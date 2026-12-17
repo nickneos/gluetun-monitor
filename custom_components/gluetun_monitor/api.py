@@ -47,7 +47,7 @@ class GluetunApiClient:
 
         if json_data is not None:
             headers["Content-Type"] = "application/json"
-        
+
         try:
             async with asyncio.timeout(API_TIMEOUT):
                 response = await self._session.request(method, url, headers=headers, json=json_data)
@@ -101,10 +101,9 @@ class GluetunApiClient:
 
         if current_status.lower() != "stopped":
             await self._request("PUT", "/v1/vpn/status", json_data={"status": "stopped"})
-            
+
     async def async_start_server(self, current_status: str = "") -> None:
         """Start the VPN server."""
 
         if current_status.lower() != "running":
             await self._request("PUT", "/v1/vpn/status", json_data={"status": "running"})
-
